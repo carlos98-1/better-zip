@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.isReleasedWhenClosed = false
             window.title = "Satchel"
             window.contentViewController = NSHostingController(rootView: WelcomeView(
+                model: WelcomeModel(),
                 onFiles: { [weak self] in self?.handle($0) },
                 onOpen: { [weak self] in self?.openArchive(nil) },
                 onCompress: { [weak self] in self?.newArchive(nil) }))

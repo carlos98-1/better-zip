@@ -2,23 +2,26 @@ import AppKit
 import SwiftUI
 import SatchelCore
 
+/// SwiftUI's @State is a macro in newer SDKs, and its plugin only comes with
+/// full Xcode. An observable object also builds with the Command Line Tools.
+@MainActor
+final class CreateModel: ObservableObject {
+    @Published var options: CreateOptions
+    @Published var confirmation = ""
+    init(options: CreateOptions) { self.options = options }
+}
+
 struct CreateView: View {
-    @State var options: CreateOptions
-    @State private var confirmation = ""
+    @ObservedObject var model: CreateModel
     let heading: String
     let onCancel: () -> Void
     let onContinue: (CreateOptions) -> Void
 
-    init(heading: String, options: CreateOptions, onCancel: @escaping () -> Void, onContinue: @escaping (CreateOptions) -> Void) {
-        self.heading = heading
-        _options = State(initialValue: options)
-        self.onCancel = onCancel
-        self.onContinue = onContinue
-    }
+    private var options: CreateOptions { model.options }
 
     private var problem: String? {
         guard options.format.supportsPassword else { return nil }
-        if options.password != confirmation { return "The passwords do not match." }
+        if options.password != model.confirmation { return "The passwords do not match." }
         if options.format == .zip && !options.password.allSatisfy({ $0.isASCII }) {
             return "ZIP passwords cannot use accents or emoji. Choose 7-Zip for those."
         }
@@ -29,14 +32,14 @@ struct CreateView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(heading).font(.headline).lineLimit(2)
             Form {
-                Picker("Format", selection: $options.format) {
+                Picker("Format", selection: $model.options.format) {
                     ForEach(ArchiveFormat.allCases) { format in Text(format.title).tag(format) }
                 }
-                Picker("Compression", selection: $options.level) {
+                Picker("Compression", selection: $model.options.level) {
                     ForEach(CompressionLevel.allCases) { level in Text(level.title).tag(level) }
                 }
                 .disabled(options.format == .tar)
-                Picker("Split into parts", selection: $options.volumeMegabytes) {
+                Picker("Split into parts", selection: $model.options.volumeMegabytes) {
                     Text("No").tag(0)
                     Text("10 MB").tag(10)
                     Text("25 MB (email)").tag(25)
@@ -45,11 +48,11 @@ struct CreateView: View {
                     Text("4 GB").tag(4096)
                 }
                 .disabled(!options.format.supportsVolumes)
-                SecureField("Password", text: $options.password).disabled(!options.format.supportsPassword)
-                SecureField("Repeat password", text: $confirmation).disabled(!options.format.supportsPassword)
-                Toggle("Hide file names too", isOn: $options.hideNames)
+                SecureField("Password", text: $model.options.password).disabled(!options.format.supportsPassword)
+                SecureField("Repeat password", text: $model.confirmation).disabled(!options.format.supportsPassword)
+                Toggle("Hide file names too", isOn: $model.options.hideNames)
                     .disabled(!options.format.supportsHiddenNames || options.password.isEmpty)
-                Toggle("Leave out .DS_Store and other Mac-only files", isOn: $options.skipMacFiles)
+                Toggle("Leave out .DS_Store and other Mac-only files", isOn: $model.options.skipMacFiles)
             }
             if let problem { Text(problem).font(.callout).foregroundColor(.red) }
             HStack {
@@ -78,7 +81,7 @@ enum CreateFlow {
         window.title = "New Archive"
         func close() { window.close(); windows.remove(window) }
 
-        let view = CreateView(heading: heading, options: load(), onCancel: { close() }, onContinue: { chosen in
+        let view = CreateView(model: CreateModel(options: load()), heading: heading, onCancel: { close() }, onContinue: { chosen in
             var options = chosen
             if !options.format.supportsPassword { options.password = "" }
             close()

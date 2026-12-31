@@ -1,7 +1,13 @@
 import SwiftUI
 
+/// See CreateModel for why this is not @State.
+@MainActor
+final class WelcomeModel: ObservableObject {
+    @Published var isTargeted = false
+}
+
 struct WelcomeView: View {
-    @State private var isTargeted = false
+    @ObservedObject var model: WelcomeModel
     let onFiles: ([URL]) -> Void
     let onOpen: () -> Void
     let onCompress: () -> Void
@@ -16,11 +22,11 @@ struct WelcomeView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(isTargeted ? 0.18 : 0.06)))
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(model.isTargeted ? 0.18 : 0.06)))
             .dropDestination(for: URL.self) { urls, _ in
                 onFiles(urls)
                 return !urls.isEmpty
-            } isTargeted: { isTargeted = $0 }
+            } isTargeted: { model.isTargeted = $0 }
             HStack {
                 Button("Open Archive…", action: onOpen)
                 Button("Compress Files…", action: onCompress)

@@ -11,7 +11,14 @@ if ! xcode-select -p >/dev/null 2>&1; then
 fi
 
 echo "Building (the first time takes a minute or two)…"
-swift build -c release --product Satchel
+LOG="$(mktemp)"
+if ! swift build -c release --product Satchel >"$LOG" 2>&1; then
+  echo "The build failed. These are the errors:"
+  grep -E '^[^ ].*error:' "$LOG" | cut -c1-300 | sort -u || true
+  echo "Full log: $LOG"
+  exit 1
+fi
+rm -f "$LOG"
 BIN="$(swift build -c release --show-bin-path)/Satchel"
 
 STAGE="$(mktemp -d)"
